@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="P95 Offline">
+  <meta name="theme-color" content="#173b32">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="manifest" href="offline-manifest.json">
+  <title>Project 95 offline</title>
+  <style>
+    :root { --ink:#173b32; --pine:#245648; --paper:#f8f7f2; --line:#d7e2da; --muted:#66756d; --danger:#b94d46; }
+    * { box-sizing:border-box; } body { margin:0; color:var(--ink); background:var(--paper); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    main { max-width:620px; margin:0 auto; padding:calc(env(safe-area-inset-top,0px) + 22px) 16px calc(env(safe-area-inset-bottom,0px) + 36px); }
+    h1,h2,p { margin:0; } h1 { font-size:27px; letter-spacing:-.5px; } h2 { font-size:16px; }
+    .eyebrow { margin-bottom:6px; color:var(--pine); font-size:11px; font-weight:800; letter-spacing:1.8px; }
+    .sub { color:var(--muted); font-size:13px; line-height:1.45; }
+    .notice { margin:18px 0; padding:13px 14px; border:1px solid #eed69a; border-radius:14px; background:#fff8e4; color:#5d4c21; font-size:13px; line-height:1.45; }
+    .card { margin-top:14px; padding:16px; border:1px solid var(--line); border-radius:18px; background:#fff; box-shadow:0 2px 7px rgba(21,56,45,.04); }
+    .toprow,.row { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .stats { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:12px; }
+    .stat { min-height:80px; padding:13px; border-radius:14px; background:#eff7f1; }.stat b { display:block; margin-top:5px; font-size:23px; letter-spacing:-.6px; }.stat span { color:var(--muted); font-size:12px; }
+    label { display:block; margin:13px 0 5px; color:var(--muted); font-size:12px; font-weight:700; } input { width:100%; padding:12px; border:1px solid #cbd9d0; border-radius:11px; color:var(--ink); background:#fff; font:inherit; } input:focus { outline:2px solid #9bcbb0; border-color:transparent; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; } button { min-height:43px; padding:10px 13px; border:0; border-radius:11px; background:var(--pine); color:#fff; font:inherit; font-weight:750; cursor:pointer; } button.secondary { border:1px solid #bcd0c3; background:#fff; color:var(--pine); } button.danger { color:var(--danger); }
+    .quick { display:grid; grid-template-columns:repeat(2,1fr); gap:9px; margin-top:12px; }.quick button { min-height:60px; padding:9px; text-align:left; color:var(--ink); background:#eef6f0; font-size:13px; }.quick small { display:block; margin-top:3px; color:var(--muted); font-weight:600; }
+    .meal { display:grid; grid-template-columns:1fr auto; gap:8px; padding:12px 0; border-top:1px solid #edf1ee; }.meal:first-child { border-top:0; }.meal b { font-size:14px; }.meal p { margin-top:3px; color:var(--muted); font-size:12px; }.meal button { min-height:32px; padding:4px 8px; background:transparent; color:var(--danger); font-size:12px; }
+    .empty { padding:15px 0 2px; color:var(--muted); font-size:13px; }.saved { color:var(--pine); font-size:12px; font-weight:750; }.foot { margin:18px 4px 0; color:var(--muted); font-size:12px; line-height:1.5; }
+    @media (min-width:520px) { .stats { grid-template-columns:repeat(4,1fr); } }
+  </style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">PROJECT 95 · TEMPORARY OFFLINE LOG</div>
+  <h1>Keep moving toward goal</h1><p class="sub" id="todayLabel"></p>
+  <div class="notice">Google is temporarily unavailable. This page saves only on this phone and never sends your food, weight or activity anywhere. Use <b>Back up entries</b> before clearing browser data or changing phones.</div>
+  <section class="card"><div class="toprow"><h2>Today’s progress</h2><span class="saved" id="saved">Saved on this phone</span></div><div class="stats"><div class="stat"><span>Food</span><b id="kcal">0</b><span>of 2,100 kcal</span></div><div class="stat"><span>Left</span><b id="left">2,100</b><span>kcal</span></div><div class="stat"><span>Protein</span><b id="protein">0 g</b><span>of 185 g</span></div><div class="stat"><span>Water</span><b id="water">0 L</b><span>of 3.0 L</span></div></div></section>
+  <section class="card"><div class="toprow"><h2>Log date</h2><span class="sub">Choose today, or add a missed day</span></div><input id="date" type="date" aria-label="Log date"></section>
+  <section class="card"><h2>Eat again</h2><div class="quick"><button data-name="Coke Zero, 250 ml" data-kcal="0" data-protein="0">🥤 Coke Zero<small>0 kcal · 0 g protein</small></button><button data-name="Cortado (usual glass cup)" data-kcal="20" data-protein="0.9">☕ Cortado<small>20 kcal · 0.9 g protein</small></button><button data-name="1 apple" data-kcal="100" data-protein="1">🍎 1 apple<small>100 kcal · 1 g protein</small></button><button data-name="1 whole egg" data-kcal="72" data-protein="6.3">🥚 1 egg<small>72 kcal · 6.3 g protein</small></button></div></section>
+  <section class="card"><h2>Add food</h2><p class="sub" style="margin-top:5px">Added oil is zero unless you enter it in the calories. Photos are not stored here, so write a short description instead.</p><label for="mealName">Food or drink</label><input id="mealName" placeholder="e.g. oven-baked chicken, no oil"><div class="grid"><div><label for="mealKcal">Calories</label><input id="mealKcal" type="number" min="0" inputmode="decimal" placeholder="kcal"></div><div><label for="mealProtein">Protein (g)</label><input id="mealProtein" type="number" min="0" step="0.1" inputmode="decimal" placeholder="g"></div></div><button id="addMeal" style="width:100%;margin-top:14px">Add food</button></section>
+  <section class="card"><div class="toprow"><h2>Meals and drinks</h2><span class="sub" id="mealCount"></span></div><div id="meals"></div></section>
+  <section class="card"><h2>Water, steps and weight</h2><div class="row" style="margin-top:12px"><button class="secondary" id="water250">+250 ml</button><button class="secondary" id="waterBottle">+ bottle (800 ml)</button><button class="secondary danger" id="waterMinus">−250 ml</button></div><div class="grid"><div><label for="steps">Full-day phone steps</label><input id="steps" type="number" min="0" inputmode="numeric" placeholder="e.g. 10000"></div><div><label for="weight">Weight (kg)</label><input id="weight" type="number" min="0" step="0.1" inputmode="decimal" placeholder="e.g. XX.X"></div></div></section>
+  <section class="card"><h2>Protect your entries</h2><p class="sub" style="margin-top:5px">Download a backup after logging. Send the downloaded file here after Google is working again and I will merge it into Project 95.</p><button id="export" style="width:100%;margin-top:13px">Back up entries</button></section>
+  <p class="foot">This is a temporary, device-only log. Do not clear Safari or browser data before exporting a backup.</p>
+</main>
+<script>
+  const KEY='project95-offline-v1',BUDGET=2100; const $=id=>document.getElementById(id);
+  function kigaliDate(){const p=new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Kigali',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const v=Object.fromEntries(p.filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));return `${v.year}-${v.month}-${v.day}`}
+  function read(){try{return JSON.parse(localStorage.getItem(KEY))||{version:1,days:{}}}catch(_){return{version:1,days:{}}}} let state=read(); function day(){const d=$('date').value||kigaliDate();return state.days[d]||(state.days[d]={meals:[],waterMl:0,steps:'',weight:''})} function n(v){return Math.round((Number(v)||0)*10)/10} function save(){localStorage.setItem(KEY,JSON.stringify(state))}
+  function esc(s){const e=document.createElement('div');e.textContent=s;return e.innerHTML} function render(){const d=day(),meals=d.meals||[],kcal=meals.reduce((a,m)=>a+n(m.kcal),0),protein=meals.reduce((a,m)=>a+n(m.protein),0);$('todayLabel').textContent=new Date($('date').value+'T12:00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});$('kcal').textContent=Math.round(kcal).toLocaleString();$('left').textContent=Math.round(BUDGET-kcal).toLocaleString();$('protein').textContent=`${n(protein)} g`;$('water').textContent=`${n((d.waterMl||0)/1000)} L`;$('steps').value=d.steps||'';$('weight').value=d.weight||'';$('mealCount').textContent=meals.length?`${meals.length} logged`:'';$('meals').innerHTML=meals.length?meals.map((m,i)=>`<div class="meal"><div><b>${esc(m.name)}</b><p>${Math.round(n(m.kcal))} kcal · ${n(m.protein)} g protein</p></div><button onclick="removeMeal(${i})">Remove</button></div>`).join(''):'<div class="empty">Nothing logged yet.</div>';save()}
+  function addMeal(name,kcal,protein){if(!name||kcal===''||kcal===null||isNaN(Number(kcal)))return alert('Add a name and calories first.');day().meals.push({name:String(name).slice(0,180),kcal:n(kcal),protein:n(protein)});$('mealName').value='';$('mealKcal').value='';$('mealProtein').value='';render()} function removeMeal(i){day().meals.splice(i,1);render()} window.removeMeal=removeMeal;
+  $('date').value=kigaliDate();document.querySelectorAll('.quick button').forEach(b=>b.addEventListener('click',()=>addMeal(b.dataset.name,b.dataset.kcal,b.dataset.protein)));$('addMeal').addEventListener('click',()=>addMeal($('mealName').value.trim(),$('mealKcal').value,$('mealProtein').value));$('date').addEventListener('change',render);$('water250').addEventListener('click',()=>{day().waterMl=n(day().waterMl)+250;render()});$('waterBottle').addEventListener('click',()=>{day().waterMl=n(day().waterMl)+800;render()});$('waterMinus').addEventListener('click',()=>{day().waterMl=Math.max(0,n(day().waterMl)-250);render()});$('steps').addEventListener('change',e=>{day().steps=Math.max(0,Math.round(Number(e.target.value)||0));save()});$('weight').addEventListener('change',e=>{day().weight=n(e.target.value);save()});$('export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`project95-offline-backup-${kigaliDate()}.json`;a.click();URL.revokeObjectURL(a.href)});if('serviceWorker'in navigator)navigator.serviceWorker.register('offline-sw.js').catch(()=>{});render();
+</script>
+</body>
+</html>
