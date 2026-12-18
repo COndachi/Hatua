@@ -2,12 +2,12 @@
 // the front pavement for today's steps. The two never mix: the clock picks the
 // picture, the step total moves the walker, so reaching the aim in the morning
 // does not turn the sky dark. Nothing is stored, nothing is fetched except the
-// street on show and the shared sprite sheet, and nothing keeps moving once the walker has arrived.
+// street on show and the shared sprite sheet, and the animation is independent of saved progress.
 (function (root) {
   'use strict';
 
   // The service worker checks the loaded walking code independently of the HTML.
-  var WALK_BUILD = 'walk-2';
+  var WALK_BUILD = 'walk-3';
   if (root.navigator && root.navigator.serviceWorker) {
     root.navigator.serviceWorker.addEventListener('message', function (event) {
       if (event.data === 'walk-version' && event.ports[0]) event.ports[0].postMessage(WALK_BUILD);
@@ -82,16 +82,13 @@
       '<div class="hw-walker" aria-hidden="true"></div>' +
       '<div class="hw-track" aria-hidden="true"></div>' +
       '</div>' +
-      '<button class="hw-replay" type="button" hidden aria-label="Replay walk">↻</button>' +
+      '<button class="hw-replay" type="button" hidden aria-label="Pause walk">Ⅱ</button>' +
       '<div class="hw-words" aria-hidden="true"><b></b><span></span></div>';
   }
 
   function create(box, env) {
     env = env || {};
     var win = env.window || root;
-    var raf = env.raf || function (fn) { return win.requestAnimationFrame(fn); };
-    var caf = env.caf || function (id) { win.cancelAnimationFrame(id); };
-    var now = env.now || function () { return win.performance.now(); };
     var hour = env.hour || function () { return new Date().getHours(); };
     var reduced = env.reduced || function () { return !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches); };
     var visible = env.visible || function () { return !win.document.hidden && box.getClientRects().length > 0; };
@@ -105,20 +102,23 @@
     };
 
     var target = 0;     // progress the walker should be at
-    var drawn = null;   // progress on screen now (null before the first walk is shown)
-    var dayKey = null, frame = 0, moving = false, scene = null, front = 0, words = place(0);
-
-    // Eight columns, six rows. One complete gait followed by a planted stop.
-    function pose(i) {
-      el.walker.style.backgroundPosition = (i % 8 * 100 / 7) + '% ' + Math.floor(i / 8) * 20 + '%';
-    }
+    var scene = null, front = 0, words = place(0);
+    var paused = false, onScreen = true, animations = [];
+    var control = q('.hw-replay');
+    var preference = win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)');
+    var cycle = 32000 / 30;
+    // The first 32 poses form a complete stride. The remaining 16 are a stop.
+    var gait = Array.from({length:33}, function (_, i) {
+      var n = i % 32;
+      return {offset:i / 32, easing:'steps(1, end)',
+        backgroundPosition:(n % 8 * 100 / 7) + '% ' + Math.floor(n / 8) * 20 + '%'};
+    });
 
     function label() {
       el.frame.setAttribute('aria-label', (scene ? scene.label + '. ' : '') + (env.trend ? 'Weight progress: ' : 'Your walk today: ') + words.name + '. ' + words.detail + '.');
     }
 
     function paint(p) {
-      drawn = p;
       var x = walkerAt(p);
       el.walker.style.left = f(x * 100) + '%';
       el.track.style.setProperty('--fill', f(p * 100) + '%');
@@ -149,58 +149,48 @@
       if (back.complete && back.naturalWidth) { back.onload = null; swap(); }
     }
 
-    function stop() { if (moving) caf(frame); moving = false; box.removeAttribute('data-moving'); }
-
-    function arrive() { stop(); paint(target); pose(47); }
-
-    function travel(from) {
-      stop();
-      var span = target - from, t0 = now();
-      var stride = el.walker.offsetHeight * 8.117 / 400;
-      var distance = el.frame.clientWidth * (RIGHT - LEFT) * span;
-      if (!stride || distance < stride * 12) return arrive();
-      // Match actual pixel distance to the planted foot, including the slowing final step.
-      var frames = distance / stride - 7.5;
-      moving = true;
-      box.setAttribute('data-moving', '');
-      (function step() {
-        var t = (now() - t0) * .03;
-        if (t >= frames + 15 || reduced() || !visible()) return arrive();
-        var u = Math.max(0, (t - frames) / 15);
-        var offset = Math.min(t, frames) + 15 * (u - u*u/2);
-        paint(from + span * offset / (frames + 7.5));
-        pose(t < frames ? (32 - Math.ceil(frames - t) % 32) % 32 : 32 + Math.round(15*u));
-        frame = raf(step);
-      })();
+    function syncWalk() {
+      var allowed = !reduced() && !!el.walker.animate;
+      var active = allowed && !paused && onScreen && visible();
+      control.hidden = !allowed;
+      control.textContent = paused ? '▶' : 'Ⅱ';
+      control.setAttribute('aria-label', paused ? 'Play walk' : 'Pause walk');
+      box.toggleAttribute('data-loop', active);
+      if (!allowed) {
+        animations.forEach(function (a) { a.cancel(); });
+        animations = [];
+        return;
+      }
+      if (active && !animations.length) {
+        // Eight strides cover 114% at the card's 2.05 aspect ratio. Wrap only
+        // when the entire sprite has left the frame. Start inside the scene.
+        var delay = -8 * cycle * (walkerAt(target) + .07) / 1.14;
+        animations = [
+          el.walker.animate(gait, {duration:cycle, iterations:Infinity, delay:delay}),
+          el.walker.animate([{left:'-7%'},{left:'107%'}],
+            {duration:8 * cycle, iterations:Infinity, delay:delay})
+        ];
+      }
+      animations.forEach(function (a) {
+        if (!active && a.playState !== 'paused') a.pause();
+        if (active && a.playState === 'paused') a.play();
+      });
     }
 
-    // Walk forward to the target if someone can see it; otherwise just be there.
-    function settle() {
-      if (!visible()) { stop(); return; }   // show() finishes the job later
-      showScene();
-      if (moving) return;
-      if (drawn !== null && drawn === target) return;
-      var from = drawn === null ? Math.max(0, target - .32) : drawn;
-      if (!reduced() && target > from) travel(from);
-      else arrive();
-    }
-
-    // Only replay the approach on entry. Polling saved data calls settle instead.
     function visit() {
-      if (!visible() || moving) return;
-      showScene();
-      if (drawn !== target) return settle();
-      if (!reduced() && target > 0) travel(Math.max(0, target - .32));
+      if (visible()) { showScene(); paint(target); }
+      syncWalk();
     }
+    control.addEventListener('click', function () { paused = !paused; syncWalk(); });
     if (win.document) win.document.addEventListener('visibilitychange', visit);
-
-    var replay = q('.hw-replay');
-    replay.addEventListener('click', function () {
-      if (!moving && !reduced() && visible()) travel(0);
-    });
+    if (preference && preference.addEventListener) preference.addEventListener('change', syncWalk);
+    if (win.IntersectionObserver) {
+      new win.IntersectionObserver(function (entries) {
+        onScreen = entries[entries.length - 1].isIntersecting;
+        syncWalk();
+      }).observe(el.frame);
+    }
     paint(0);
-    pose(47);
-    drawn = null;   // at the gate, but no walk has been shown yet
     showScene();
 
     return {
@@ -209,15 +199,8 @@
         el.name.textContent = words.name;
         el.detail.textContent = words.detail;
         label();
-        var next = env.trend ? steps : progress(steps, aim);
-        var newDay = day !== dayKey && dayKey !== null;
-        var changed = next !== target || newDay;
-        dayKey = day === undefined ? null : day;
-        target = next;
-        replay.hidden = target < .08;
-        if (changed) stop();
-        if (newDay || (drawn !== null && target < drawn)) arrive();   // never walk backwards
-        else settle();
+        target = env.trend ? steps : progress(steps, aim);
+        visit();
       },
       show: visit,
       // Called now and then by the page: changes the picture if the hour has moved on.
