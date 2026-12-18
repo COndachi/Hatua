@@ -6,7 +6,9 @@ const h = require('./harness.js');
 const pw = h.playwright();
 
 test('landscape in the app', { skip: !pw && 'playwright-core not found' }, async t => {
-  const browser = await pw.chromium.launch({ channel: 'chrome', headless: true });
+  // HATUA_BROWSER=webkit runs the same checks in Safari's engine.
+  const engine = process.env.HATUA_BROWSER === 'webkit' ? pw.webkit : pw.chromium;
+  const browser = await engine.launch(engine === pw.chromium ? { channel: 'chrome', headless: true } : { headless: true });
   t.after(() => browser.close());
   const run = (name, opts, fn) => t.test(name, async () => {
     const s = await h.open(browser, opts);
@@ -26,6 +28,13 @@ test('landscape in the app', { skip: !pw && 'playwright-core not found' }, async
     assert.strictEqual(await h.walkerX(page), 1260);
     assert.strictEqual((await h.words(page))[0], 'Up past the tea terraces');
     assert.match(await page.getAttribute('.hl-scene', 'aria-label'), /tea terraces/);
+  });
+
+  await run('the line beside the ring names the next landmark once steps are logged', { steps: null }, async ({ page }) => {
+    const cheer = () => page.textContent('#cheer');
+    assert.strictEqual(await cheer(), 'Good to see you. Start wherever is easiest.');
+    await h.saveSteps(page, 6400);
+    assert.match(await cheer(), /^Next stop: the ridge, 1.?100 steps on\.$/);
   });
 
   await run('nothing keeps running after arrival', { steps: 4000 }, async ({ page }) => {
@@ -61,6 +70,12 @@ test('landscape in the app', { skip: !pw && 'playwright-core not found' }, async
     await h.saveSteps(page, 8000);
     assert.strictEqual(await h.walkerX(page), 1440);
     assert.strictEqual(await page.evaluate(() => window.__walked), false);
+    // crossing the aim: the flag goes up in place, with no sunrise sweep
+    await h.saveSteps(page, 10500);
+    await page.waitForSelector('#land.reached');
+    assert.strictEqual(await h.walkerX(page), 1830);
+    assert.strictEqual(await page.evaluate(() => window.__walked), false);
+    assert.strictEqual(await page.$('#cele'), null);
   });
 
   await run('a failed save puts the walker back', { steps: 3000 }, async ({ page, server }) => {

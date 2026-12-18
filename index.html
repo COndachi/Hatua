@@ -706,7 +706,8 @@
     if (wk >= 30000) return wk.toLocaleString() + ' steps over the last 7 days.';
     if (logged >= 4) return 'You logged ' + logged + ' of the last 7 days.';
     if (fc.avgNow !== null && st.startWeight - fc.avgNow >= .5) return (st.startWeight - fc.avgNow).toFixed(1) + ' kg down since you started.';
-    return 'Good to see you. Start wherever is easiest.';
+    const ahead = window.HatuaLand && HatuaLand.nextStop(d.steps, tgt);
+    return ahead || 'Good to see you. Start wherever is easiest.';
   }
   function renderBanked(fc) {
     const st = S.settings;
