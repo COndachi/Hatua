@@ -15,12 +15,21 @@ It stores no secrets: the access code is typed by the user and kept in
 localStorage on their own device. Data lives in the owner's Google Sheet behind a
 code-gated API.
 
-## The walking landscape
+## The walking panel
 
-`landscape.js` draws the scene at the top of Today. The walker's place comes only
-from today's step total and the step aim: home at zero, the hilltop at the aim,
-the lake at twice the aim. It walks forward once when the number goes up, then
-stands still. With reduced motion on, it just shows the right place.
+`landscape.js` draws the street at the top of Today. The phone's clock picks one of
+four painted Kigali scenes (Kimihurura in the morning, Kigali Heights at midday,
+downtown after rain, Kiyovu in the evening); no location is asked for. Today's step
+total moves a separate walker along the front pavement, from your gate to the
+lookout at the step aim, past the corner café, the bus stop, the market and the
+roundabout. The two never mix, so reaching the aim early does not change the sky.
+The walker walks forward once when the number goes up, then stands still. With
+reduced motion on, it just shows the right place and the street changes without a
+fade. The pictures are original AI-made illustrations, not real routes or weather.
+Only the scene on show is downloaded (about 100 to 145 KB each).
+
+Under the street, Today shows one summary (steps, food, protein, water, each with a
+tick when done) and a quick log. The bars and running totals are on Progress.
 
 Tests (Node 20 or newer): `node --test tests/*.test.js`. The page tests also need
 `playwright-core` and Chrome; set `PLAYWRIGHT_CORE` if it lives elsewhere, or
