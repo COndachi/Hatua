@@ -1,8 +1,8 @@
 // Increment VERSION for every release. Match the two unchanged HTML pages
 // and the independent walking script against their own build markers.
-const PAGE_BUILD = 'project95-offline-v7';
+const PAGE_BUILD = 'project95-offline-v9';
 const WALK_BUILD = 'walk-3';
-const VERSION = 'project95-offline-v9';
+const VERSION = 'project95-offline-v10';
 const FILES = ['./index.html','./landscape.js','./offline.html','./offline-manifest.json','./icon.png',
   './assets/kigali/stride.webp','./assets/kigali/01-kimihurura.webp','./assets/kigali/02-kigali-heights.webp',
   './assets/kigali/03-downtown-rain.webp','./assets/kigali/04-kiyovu.webp'];
