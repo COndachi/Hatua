@@ -1594,5 +1594,57 @@
   // refresh when the app is brought back to the foreground
   document.addEventListener('visibilitychange', () => { if (!document.hidden && CODE) boot(); });
 </script>
+<style>
+#update:not([hidden]) { position:fixed;z-index:320;bottom:calc(108px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;display:flex;align-items:center;gap:14px;padding:10px 12px 10px 16px;background:#13352c;color:#fff;border:1px solid #678e7c;border-radius:18px;box-shadow:0 6px 22px #0005;font:600 15px/1.35 system-ui }
+#update-btn {width:auto;min-height:44px;padding:8px 16px;border:0;background:#ffbf67;color:#241907;border-radius:12px;font:bold 15px system-ui}
+</style>
+<div id="update" role="status" hidden><span>Hatua update ready</span><button id="update-btn" type="button">Refresh</button></div>
+<script>
+  // The visible page can be older than its controller after iOS suspends the app.
+  // Compare versions on every return. Never reload an unfinished entry automatically.
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    const pageVersion = 'project95-offline-v7';
+    const sw = navigator.serviceWorker;
+    const bar = document.getElementById('update');
+    let registration, checking = false;
+    function compareVersion() {
+      const worker = sw.controller;
+      if (!worker) return;
+      const channel = new MessageChannel();
+      const timer = setTimeout(() => channel.port1.close(), 5000);
+      channel.port1.onmessage = event => {
+        clearTimeout(timer);
+        channel.port1.close();
+        if (worker === sw.controller && typeof event.data === 'string') {
+          bar.hidden = event.data === pageVersion;
+        }
+      };
+      try { worker.postMessage('app-version', [channel.port2]); } catch (_) {}
+    }
+    async function checkRelease() {
+      if (document.hidden) return;
+      compareVersion();
+      if (checking || navigator.onLine === false) return;
+      checking = true;
+      try {
+        if (registration) await registration.update();
+        else {
+          const existing = await sw.getRegistration();
+          registration = await sw.register('offline-sw.js', {updateViaCache:'none'});
+          if (existing) await registration.update();
+        }
+        compareVersion();
+      } catch (_) { /* A suspended or offline app retries on the next check. */ }
+      finally { checking = false; }
+    }
+    document.getElementById('update-btn').addEventListener('click', () => location.reload());
+    sw.addEventListener('controllerchange', compareVersion);
+    document.addEventListener('visibilitychange', checkRelease);
+    window.addEventListener('pageshow', checkRelease);
+    window.addEventListener('online', checkRelease);
+    setInterval(checkRelease, 5 * 60 * 1000);
+    checkRelease();
+  }
+</script>
 </body>
 </html>
