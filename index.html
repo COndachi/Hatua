@@ -310,6 +310,35 @@
   @keyframes flagWave { 0%,100% { transform: skewY(0) scaleX(1) } 50% { transform: skewY(-8deg) scaleX(.9) } }
   .jlabels { margin-top: 8px; }
   .rc-ic { display: inline-block; font-size: 21px; color: var(--sun); }
+  /* the walking landscape: day colours when the phone is light, dawn when it is dark */
+  .land { --sky1: #122a35; --sky2: #356a6e; --sky3: #dd9d57; --far: #3b7c6b; --mid: #235a4a; --near: #143a2f; --path: #e8d09a;
+    --leaf: #2f8a66; --leaf2: #5fae76; --trunk: #b08a66; --wall: #e9dcc4; --water: #69b3c4; --rock: #7d8f87; --sun: #ffd877; --cloud: rgba(255,255,255,.2); --stars: #fff;
+    margin: -16px -16px 16px; border-radius: 17px 17px 0 0; overflow: hidden; }
+  @media (prefers-color-scheme: light) {
+    .land { --sky1: #7fc3e6; --sky2: #bfe4ee; --sky3: #fdeec6; --far: #a3cdb4; --mid: #74b08c; --near: #4a8a62; --path: #fbe8b6;
+      --leaf: #2c7350; --leaf2: #3d8f52; --trunk: #6f4a30; --wall: #fff6e3; --water: #5fb6da; --rock: #c3cbc2; --sun: #ffc531; --cloud: rgba(255,255,255,.92); --stars: transparent; }
+  }
+  .hl-scene { display: block; width: 100%; height: auto; }
+  .hl-sky1 { stop-color: var(--sky1); } .hl-sky2 { stop-color: var(--sky2); } .hl-sky3 { stop-color: var(--sky3); }
+  .hl-far { fill: var(--far); } .hl-mid { fill: var(--mid); } .hl-ground { fill: var(--near); }
+  .hl-path { fill: none; stroke: var(--path); stroke-width: 2.6; stroke-dasharray: 1 6; stroke-linecap: round; }
+  .hl-stars { fill: var(--stars); } .hl-cloud { fill: var(--cloud); }
+  .hl-disc { fill: var(--sun); } .hl-halo { fill: var(--sun); opacity: .22; }
+  .hl-leaf { fill: var(--leaf); } .hl-leaf2 { fill: var(--leaf2); }
+  .hl-trunk { fill: none; stroke: var(--trunk); stroke-width: 3; stroke-linecap: round; }
+  .hl-wall { fill: var(--wall); } .hl-roof { fill: #d9704a; } .hl-door { fill: #6f4a30; } .hl-lamp { fill: #f5c04e; }
+  .hl-water { fill: var(--water); }
+  .hl-bridge { fill: none; stroke: var(--trunk); stroke-width: 5; } .hl-rail { fill: none; stroke: var(--trunk); stroke-width: 1.8; }
+  .hl-tea { fill: none; stroke: var(--leaf2); stroke-width: 4.5; stroke-dasharray: 6 4; stroke-linecap: round; }
+  .hl-rock { fill: var(--rock); }
+  .hl-pole, .hl-bench { fill: none; stroke: var(--wall); stroke-width: 2.4; stroke-linecap: round; }
+  .hl-flag { fill: #ef8a5f; transform: translateY(38px); transition: transform .7s cubic-bezier(.22,1,.36,1); }
+  .reached .hl-flag { transform: none; fill: #f5c04e; }
+  .hl-mark { fill: var(--rock); } .hl-mark.passed { fill: #f5c04e; }
+  .hl-words { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; padding: 9px 16px; background: rgba(0,0,0,.24); line-height: 1.35; }
+  .hl-words b { font-size: .875rem; font-weight: 700; color: var(--ink); }
+  .hl-words span { font-size: .8125rem; color: var(--ink2); font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: reduce) { .hl-flag { transition: none; } }
 </style>
 </head>
 <body>
@@ -328,6 +357,7 @@
   <!-- TODAY -->
   <div class="tab-panel on" id="tab-today">
     <div class="card hero" aria-label="Your steps today and what you have done so far">
+      <div class="land" id="land"></div>
       <div class="hero-top"><div class="ring" id="stepsRing"><svg class="r" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="ringG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ef8a5f"/><stop offset="1" stop-color="#f5c04e"/></linearGradient></defs><circle class="trk" cx="60" cy="60" r="52"/><circle class="arc" id="stepsArc" cx="60" cy="60" r="52" stroke="url(#ringG)"/></svg><div class="ring-c"><b id="stepsBig">0</b><span id="stepsOf">of 10,000</span></div></div><div class="hero-side"><div class="hero-lbl">Steps today</div><div class="cheer" id="cheer"></div></div></div>
       <div class="steps-row"><input type="number" inputmode="numeric" id="stepsToday" aria-label="Phone step total so far today" placeholder="Phone step total" onkeydown="if(event.key==='Enter')logSteps('stepsToday')"><button class="mini-btn save" onclick="logSteps('stepsToday')">Save steps</button></div>
       <div class="banked">
@@ -523,11 +553,15 @@
 
   <div class="toast" id="toast"></div>
 
+<script src="landscape.js"></script>
 <script>
   const API = 'https://script.google.com/macros/s/AKfycbyJy-buyJXfiC99fDQk_6_rHRjO4shKjTROWWBy1tKYBjrbexjohG4aG5u2TqP3LN_ZQA/exec';
   let CODE = localStorage.getItem('p95code') || '';
   const CIRC = 414.7;
   let S = null, TODAY = null, lastKcal = 0, prevWater = null;
+  // The walking landscape on Today. A drawing problem must never stop the app.
+  let land = null;
+  try { land = HatuaLand.create(document.getElementById('land')); } catch (e) { document.getElementById('land').remove(); }
   // Icons are Feather icon paths (MIT licence), drawn inline so they look the same on every phone.
   const svgIc = body => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + body + '</svg>';
   const ICON = { lunch: svgIc('<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/>'), dinner: svgIc('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'), drinks: svgIc('<path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><path d="M6 1v3M10 1v3M14 1v3"/>'), water: svgIc('<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>'), move: svgIc('<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'), steps: svgIc('<ellipse cx="8" cy="10.5" rx="2.7" ry="4.3"/><ellipse cx="8" cy="18.8" rx="1.9" ry="1.6"/><ellipse cx="16" cy="6.5" rx="2.7" ry="4.3"/><ellipse cx="16" cy="14.8" rx="1.9" ry="1.6"/>'), protein: svgIc('<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>') };
@@ -672,7 +706,8 @@
     if (wk >= 30000) return wk.toLocaleString() + ' steps over the last 7 days.';
     if (logged >= 4) return 'You logged ' + logged + ' of the last 7 days.';
     if (fc.avgNow !== null && st.startWeight - fc.avgNow >= .5) return (st.startWeight - fc.avgNow).toFixed(1) + ' kg down since you started.';
-    return 'Good to see you. Start wherever is easiest.';
+    const ahead = window.HatuaLand && HatuaLand.nextStop(d.steps, tgt);
+    return ahead || 'Good to see you. Start wherever is easiest.';
   }
   function renderBanked(fc) {
     const st = S.settings;
@@ -863,6 +898,7 @@
     stepsArc.style.strokeDashoffset = (326.7 * (1 - Math.min(1, stepsVal / stepsTgt))).toFixed(1);
     stepsArc.style.opacity = stepsVal > 0 ? 1 : 0;
     document.getElementById('stepsRing').classList.toggle('full', stepsVal >= stepsTgt);
+    try { if (land) land.set(stepsVal, stepsTgt, TODAY); } catch (e) {}
 
     const anchors = [
       kcal > 0 && pending === 0,
@@ -1017,6 +1053,7 @@
     try { localStorage.setItem('p95tab', name); } catch (e) {}
     window.scrollTo({ top: 0 });
     if (name === 'progress' && S) { renderTrend(); playWalk(); }
+    if (name === 'today' && S && land) land.show();
   }
   function openSheet() { document.getElementById('plusSheet').classList.remove('hide'); }
   function closeSheet() { document.getElementById('plusSheet').classList.add('hide'); }
