@@ -581,7 +581,9 @@
     S = o.state; TODAY = o.today; render();
   }
   function dayObj() { return S.days[TODAY] || { weight:null, waterMl:0, walks:[], meals:[] }; }
-  function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+  function esc(s) { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  // A start or goal weight the backend may leave out. Missing means hidden, never a crash.
+  const isKg = v => typeof v === 'number' && Number.isFinite(v) && v > 0;
   // Gym days (Tue/Wed/Fri) get a higher budget — unless gym is paused from a date
   // (gymPausedFrom), in which case every day from then on is a walk day. Historical
   // days before the pause keep their gym budgets.
@@ -618,7 +620,7 @@
       const day = S.days[addDays(dateStr, -i)];
       const meals = day && day.meals || [];
       if (!meals.length || meals.some(m => m.status !== 'done')) continue;
-      vals.push(meals.reduce((n, m) => n + (m.protein || 0), 0));
+      vals.push(meals.reduce((n, m) => n + (Number(m.protein) || 0), 0));
     }
     if (vals.length < 7) return Math.min(plan, S.settings.proteinTarget || 150);
     vals.sort((a, b) => a - b);
@@ -641,7 +643,7 @@
     const tNow = tOf(TODAY);
     fc.stale = tNow - last.t > 10 * day;
     fc.ready = pts.length >= 5 && (last.t - first.t) / day >= 14;
-    if (!fc.ready || fc.stale) return fc;
+    if (!fc.ready || fc.stale || !isKg(goal)) return fc;
     // Slope of the 7-day average over the last four weeks (least squares), so the forecast follows how things are going lately.
     let win = fc.series.filter(p => p.t >= last.t - 28 * day);
     // Without at least four weigh-ins across ten days in the last four weeks, an old trend would be passed off as a forecast.
@@ -706,7 +708,7 @@
       if (hasLog(S.days[k])) days++;
       steps += Number(S.days[k].steps) || 0;
     });
-    const down = fc.avgNow === null ? null : st.startWeight - fc.avgNow;
+    const down = fc.avgNow === null || !isKg(st.startWeight) ? null : st.startWeight - fc.avgNow;
     document.getElementById('bankKg').textContent = down === null ? '—' : Math.max(0, down).toFixed(1);
     document.getElementById('bankDays').textContent = days.toLocaleString();
     document.getElementById('bankSteps').textContent = compact(steps);
@@ -801,7 +803,7 @@
     document.getElementById('daychip').textContent = 'Day ' + dayN;
 
     let kcal = 0, protein = 0, pending = 0;
-    (d.meals || []).forEach(m => { if (m.status === 'done') { kcal += m.kcal || 0; protein += m.protein || 0; } else pending++; });
+    (d.meals || []).forEach(m => { if (m.status === 'done') { kcal += Number(m.kcal) || 0; protein += Number(m.protein) || 0; } else pending++; });
     protein = Math.round(protein * 10) / 10;
     const remaining = budget - kcal;
     const burnedToday = Math.round((d.walks || []).reduce((sum, w) => sum + (Number(w.kcal) || 0), 0));
@@ -836,7 +838,7 @@
     document.getElementById('stepsOf').textContent = 'of ' + stepsTgt.toLocaleString();
     glance('glSteps', stepsVal >= stepsTgt);
     document.getElementById('glFoodV').textContent = kcal.toLocaleString();
-    document.getElementById('glFoodOf').textContent = pending ? 'counting…' : remaining < 0 ? Math.abs(remaining).toLocaleString() + ' above ' + budget.toLocaleString() : 'of ' + budget.toLocaleString() + ' cal';
+    document.getElementById('glFoodOf').textContent = pending ? 'counting…' : remaining < 0 ? Math.abs(remaining).toLocaleString() + ' above ' + budget.toLocaleString() : kcal > 0 ? 'within ' + budget.toLocaleString() + ' cal' : 'of ' + budget.toLocaleString() + ' cal';
     glance('glFood', kcal > 0 && pending === 0 && remaining >= 0, remaining < 0);
     document.getElementById('glProtV').textContent = Math.round(protein) + ' g';
     document.getElementById('glProtOf').textContent = 'of ' + protTarget + ' g';
@@ -868,7 +870,7 @@
     const latest = latestWeight();
     const w = d.weight || (latest ? latest.w : null);
     document.getElementById('wVal').textContent = w ? w.toFixed(1) + ' kg' : '— kg';
-    document.getElementById('wHint').textContent = 'Goal: ' + st.goalWeight.toFixed(1) + ' kg';
+    document.getElementById('wHint').textContent = isKg(st.goalWeight) ? 'Goal: ' + st.goalWeight.toFixed(1) + ' kg' : '';
     const paceEl = document.getElementById('wPace');
     const fc = forecast95();
     paceEl.textContent = forecastText(fc);
@@ -911,23 +913,23 @@
   // ---- diary by meal (lunch, dinner, drinks and snacks), plus water and movement rows ----
   function mealRow(m) {
     const nutrients = [
-      m.carbs == null ? '' : m.carbs + 'g carbs',
-      m.fat == null ? '' : m.fat + 'g fat',
-      m.sodium == null ? '' : m.sodium + 'mg sodium'
+      m.carbs == null ? '' : esc(m.carbs) + 'g carbs',
+      m.fat == null ? '' : esc(m.fat) + 'g fat',
+      m.sodium == null ? '' : esc(m.sodium) + 'mg sodium'
     ].filter(Boolean).join(' · ');
     const ingredients = (m.ingredients || []).length ? '<div class="ingredients">' + esc(m.ingredients.join(' · ')) + '</div>' : '';
     const kc = m.status === 'done'
-      ? '<div class="kc"><b>' + m.kcal + '</b><span>kcal · ' + (m.protein || 0) + 'g</span></div>'
+      ? '<div class="kc"><b>' + esc(m.kcal) + '</b><span>kcal · ' + esc(m.protein || 0) + 'g</span></div>'
       : '<div class="kc"><span class="dots"><span></span><span></span><span></span></span><span style="display:block;font-size:11px" class="muted">counting</span></div>';
     return '<div class="meal' + (m.casual ? ' casual' : '') + '"><div class="t"><div class="d">' + esc(m.desc || 'Photo meal') + '</div>' +
-      '<div class="m">' + m.at + (m.casual ? ' · snack' : '') + (nutrients ? ' · ' + nutrients : '') + '</div>' + ingredients +
+      '<div class="m">' + esc(m.at) + (m.casual ? ' · snack' : '') + (nutrients ? ' · ' + nutrients : '') + '</div>' + ingredients +
       (m.note ? '<div class="note">' + esc(m.note) + '</div>' : '') + '</div>' + kc +
       '<button class="del" aria-label="Remove" onclick="delMeal(\'' + m.id + '\')">✕</button></div>';
   }
   function groupSummary(items) {
     if (!items.length) return '';
     const done = items.filter(m => m.status === 'done');
-    const kcal = done.reduce((n, m) => n + (m.kcal || 0), 0);
+    const kcal = done.reduce((n, m) => n + (Number(m.kcal) || 0), 0);
     const first = (items[0].desc || 'Photo meal');
     const name = first.length > 34 ? first.slice(0, 33) + '…' : first;
     return name + (items.length > 1 ? ' and ' + (items.length - 1) + ' more' : '') + ' · ' + (done.length < items.length ? 'counting…' : kcal.toLocaleString() + ' cal');
@@ -1015,7 +1017,7 @@
     const day = S.days[key] || {};
     let kcal = 0, protein = 0, pending = 0;
     (day.meals || []).forEach(m => {
-      if (m.status === 'done') { kcal += m.kcal || 0; protein += m.protein || 0; }
+      if (m.status === 'done') { kcal += Number(m.kcal) || 0; protein += Number(m.protein) || 0; }
       else pending++;
     });
     const water = day.waterMl || 0;
@@ -1136,7 +1138,7 @@
           f = { desc: m.desc, tokens: tokens, kcals: [], prots: [], casuals: 0, n: 0, last: '' };
           groups.push(f);
         }
-        f.n++; f.kcals.push(m.kcal || 0); f.prots.push(m.protein || 0); if (m.casual) f.casuals++;
+        f.n++; f.kcals.push(Number(m.kcal) || 0); f.prots.push(Number(m.protein) || 0); if (m.casual) f.casuals++;
         if (dt > f.last) { f.last = dt; f.desc = m.desc; }
       });
     });
@@ -1171,7 +1173,7 @@
       b.innerHTML = '<span class="rc-ic">' + foodIcon(f.desc) + '</span>' +
         '<span class="repeat-count">' + (f.pinned ? (f.pinLabel || 'regular choice') : (f.n > 1 ? f.n + '× lately' : 'recent')) + '</span>' +
         '<span class="repeat-name">' + esc(short) + '</span>' +
-        '<span class="repeat-meta">' + f.kcal.toLocaleString() + ' kcal · ' + f.protein + 'g protein</span>';
+        '<span class="repeat-meta">' + esc(f.kcal.toLocaleString()) + ' kcal · ' + esc(f.protein) + 'g protein</span>';
       b.onclick = () => quickAddFav(i);
       el.appendChild(b);
     });
@@ -1256,11 +1258,12 @@
     svg.classList.toggle('still', !visible);
     const fc = forecast95(), avg = fc.series; // the same 7-day average the forecast uses
     const W = 340, H = 214, L = 34, R = 16, T = 24, B = 26;
-    const tMile = tOf(st.endDate), tNow = tOf(TODAY), t0 = Math.min(tOf(st.startDate), pts[0].t);
+    const tStart = tOf(st.startDate), tEndRaw = tOf(st.endDate), tNow = tOf(TODAY);
+    const tMile = Number.isFinite(tEndRaw) ? tEndRaw : 0, t0 = Number.isFinite(tStart) ? Math.min(tStart, pts[0].t) : pts[0].t;
     const falling = !!(fc.eta || fc.next);
     const hit = rate => Math.max(tNow + day, fc.lastT + (fc.avgNow - st.goalWeight) / -rate * day); // when a given rate reaches the goal, never before tomorrow
     const t1 = Math.max(tMile, tNow + 7 * day, falling ? Math.min(hit(fc.perDay) + 14 * day, tNow + 150 * day) : 0);
-    const ws = pts.map(p => p.w).concat([st.goalWeight, st.startWeight]);
+    const ws = pts.map(p => p.w).concat([st.goalWeight, st.startWeight].filter(isKg));
     const lo = Math.floor(Math.min.apply(null, ws) - 0.4), hi = Math.ceil(Math.max.apply(null, ws) + 0.4);
     const X = t => L + (W - L - R) * (t - t0) / (t1 - t0);
     const Y = w => T + (H - T - B) * (hi - w) / (hi - lo);
@@ -1287,7 +1290,7 @@
       if (xn - lastLabelX >= 28 && xn <= W - R - 6) { out += '<text x="' + x + '" y="' + (H - 8) + '" text-anchor="middle">' + m.toLocaleDateString('en', { month: 'short' }) + '</text>'; lastLabelX = xn; }
     }
     // goal line and today
-    out += '<line class="goal" x1="' + L + '" x2="' + (W - R) + '" y1="' + f(Y(st.goalWeight)) + '" y2="' + f(Y(st.goalWeight)) + '"/>' +
+    if (isKg(st.goalWeight)) out += '<line class="goal" x1="' + L + '" x2="' + (W - R) + '" y1="' + f(Y(st.goalWeight)) + '" y2="' + f(Y(st.goalWeight)) + '"/>' +
       '<text x="' + (L + 6) + '" y="' + f(Y(st.goalWeight) - 5) + '" text-anchor="start" fill="#6fd6a8">' + st.goalWeight.toFixed(1) + ' goal</text>';
     if (tNow > t0 && tNow < t1) out += '<line class="today" x1="' + f(X(tNow)) + '" x2="' + f(X(tNow)) + '" y1="' + (T - 4) + '" y2="' + (H - B) + '"/>' +
       '<text x="' + f(X(tNow)) + '" y="' + (T - 8) + '" text-anchor="middle">today</text>';
@@ -1314,7 +1317,7 @@
       } else idx.forEach(i => { out += '<circle class="solo" cx="' + f(X(pts[i].t)) + '" cy="' + f(Y(pts[i].w)) + '" r="3"/>'; });
     });
     // where you started and where you are
-    out += '<circle class="pop" cx="' + f(X(tOf(st.startDate))) + '" cy="' + f(Y(st.startWeight)) + '" r="4" fill="#0e1c19" stroke="#f5c04e" stroke-width="2"/>' +
+    if (isKg(st.startWeight) && Number.isFinite(tStart)) out += '<circle class="pop" cx="' + f(X(tOf(st.startDate))) + '" cy="' + f(Y(st.startWeight)) + '" r="4" fill="#0e1c19" stroke="#f5c04e" stroke-width="2"/>' +
       '<text class="pop" x="' + f(X(tOf(st.startDate)) + 8) + '" y="' + f(Y(st.startWeight) - 6) + '" fill="#f5c04e">' + st.startWeight.toFixed(1) + ' start</text>';
     const lx = X(last.t), ly = Y(last.w), flip = lx > W - 72;
     out += '<circle class="pop" cx="' + f(lx) + '" cy="' + f(ly) + '" r="4.5" fill="#ef8a5f"><animate attributeName="r" values="4.5;7;4.5" dur="1.6s" repeatCount="indefinite"/></circle>' +
@@ -1330,9 +1333,9 @@
     txt.innerHTML =
       lineItem('7-day average', fc.avgNow.toFixed(1) + ' kg') +
       (fc.next ? lineItem('Next kilo', fc.next.kg + ' kg around ' + fc.next.label) : '') +
-      lineItem('Forecast for ' + fc.goal, fc.avgNow <= fc.goal ? 'reached' : fc.eta ? 'around ' + fc.label : fc.next ? 'more than two years at this trend' : forecastShort(fc)) +
+      (isKg(fc.goal) ? lineItem('Forecast for ' + fc.goal, fc.avgNow <= fc.goal ? 'reached' : fc.eta ? 'around ' + fc.label : fc.next ? 'more than two years at this trend' : forecastShort(fc)) : '') +
       (back && !fc.stale ? lineItem('Last 4 weeks', movedText(fc.avgNow - back.w)) : '') +
-      lineItem('Since the ' + st.startWeight.toFixed(1) + ' kg start', movedText(fc.avgNow - st.startWeight)) +
+      (isKg(st.startWeight) ? lineItem('Since the ' + st.startWeight.toFixed(1) + ' kg start', movedText(fc.avgNow - st.startWeight)) : '') +
       '<div class="trend-note">The solid line is your 7-day average and the faint line is each weigh-in. Dashes bridge a stretch with no weigh-ins.' +
       (falling ? ' The shaded wedge is where your recent trend points.' : '') + ' One weigh-in can jump with water; the average does not.</div>';
   }
@@ -1373,7 +1376,7 @@
       if (day) {
         (day.meals || []).forEach(m => {
           if (m.status === 'done') {
-            kcal += m.kcal || 0; prot += m.protein || 0;
+            kcal += Number(m.kcal) || 0; prot += Number(m.protein) || 0;
           }
           any = true;
         });
@@ -1603,7 +1606,7 @@
   // The visible page can be older than its controller after iOS suspends the app.
   // Compare versions on every return. Never reload an unfinished entry automatically.
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-    const pageVersion = 'project95-offline-v7';
+    const pageVersion = 'project95-offline-v9';
     const sw = navigator.serviceWorker;
     const bar = document.getElementById('update');
     let registration, checking = false;

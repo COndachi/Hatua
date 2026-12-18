@@ -69,7 +69,7 @@
   // The visible page can be older than its controller after iOS suspends the app.
   // Compare versions on every return. Never reload an unfinished entry automatically.
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-    const pageVersion = 'project95-offline-v7';
+    const pageVersion = 'project95-offline-v9';
     const sw = navigator.serviceWorker;
     const bar = document.getElementById('update');
     let registration, checking = false;
