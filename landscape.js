@@ -2,14 +2,12 @@
 // the front pavement for today's steps. The two never mix: the clock picks the
 // picture, the step total moves the walker, so reaching the aim in the morning
 // does not turn the sky dark. Nothing is stored, nothing is fetched except the
-// one picture on show, and nothing keeps moving once the walker has arrived.
+// street on show and the shared sprite sheet, and nothing keeps moving once the walker has arrived.
 (function (root) {
   'use strict';
 
   var DEFAULT_AIM = 10000;
   var LEFT = .12, RIGHT = .88;   // the walker's centre stays inside this share of the width
-  var REST = .35;                // a resting walker stands mid-stride, so it still reads as walking
-
   // Four painted scenes, chosen by the phone's own clock (no location is asked for).
   // `from` is the first hour of each one; the evening scene runs through the night.
   var SCENES = [
@@ -69,27 +67,14 @@
   // ---- drawing ----
   function f(v) { return +v.toFixed(2); }
 
-  // A small walker in side view, feet at y = 0, facing right.
-  function walkerArt() {
-    return '<ellipse class="hw-shadow" cx="1" cy="1" rx="11" ry="2.4"/>' +
-      '<g class="hw-body" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
-      '<g class="hw-leg-b"><path d="M0 -17 V-1.5" stroke="#4a2e1c" stroke-width="3.8"/><path d="M-1 -1 H4.6" stroke="#d8dfe6" stroke-width="3"/></g>' +
-      '<g class="hw-arm-b"><path d="M0 -29 V-18" stroke="#4a2e1c" stroke-width="3"/></g>' +
-      '<path d="M0 -21 V-14" stroke="#24333f" stroke-width="7.4"/>' +
-      '<path d="M0 -30 V-19" stroke="#ef8a5f" stroke-width="9"/>' +
-      '<g class="hw-leg-f"><path d="M0 -17 V-1.5" stroke="#7a4a2c" stroke-width="4.2"/><path d="M-1 -1 H5" stroke="#ffffff" stroke-width="3.2"/></g>' +
-      '<circle cx=".8" cy="-38.6" r="5.2" fill="#7a4a2c" stroke="none"/>' +
-      '<path d="M-4.2 -39.4 a5.3 5.3 0 0 1 10.2 -1.5 q-4.6 -1.6 -10.2 1.5z" fill="#1d120b" stroke="none"/>' +
-      '<g class="hw-arm-f"><path d="M0 -29 V-18" stroke="#7a4a2c" stroke-width="3.4"/></g>' +
-      '</g>';
-  }
-
   function markup() {
     return '<div class="hw-frame" role="img" aria-label="">' +
       '<img class="hw-scene" alt="" decoding="async" draggable="false">' +
       '<img class="hw-scene" alt="" decoding="async" draggable="false">' +
-      '<svg class="hw-walker" viewBox="-16 -46 32 48" aria-hidden="true" focusable="false">' + walkerArt() + '</svg>' +
+      '<div class="hw-walker" aria-hidden="true"></div>' +
+      '<div class="hw-track" aria-hidden="true"></div>' +
       '</div>' +
+      '<button class="hw-replay" type="button" hidden aria-label="Replay walk">↻</button>' +
       '<div class="hw-words" aria-hidden="true"><b></b><span></span></div>';
   }
 
@@ -107,8 +92,7 @@
     var q = function (sel) { return box.querySelector(sel); };
     var imgs = Array.prototype.slice.call(box.querySelectorAll('.hw-scene'));
     var el = {
-      frame: q('.hw-frame'), walker: q('.hw-walker'), body: q('.hw-body'),
-      legF: q('.hw-leg-f'), legB: q('.hw-leg-b'), armF: q('.hw-arm-f'), armB: q('.hw-arm-b'),
+      frame: q('.hw-frame'), walker: q('.hw-walker'), track: q('.hw-track'),
       name: q('.hw-words b'), detail: q('.hw-words span')
     };
 
@@ -116,24 +100,20 @@
     var drawn = null;   // progress on screen now (null before the first walk is shown)
     var dayKey = null, frame = 0, moving = false, scene = null, front = 0, words = place(0);
 
-    function turn(node, deg, x, y) { node.setAttribute('transform', 'rotate(' + f(deg) + ' ' + x + ' ' + y + ')'); }
-
-    function pose(swing, bob, cheer) {
-      turn(el.legF, 27 * swing, 0, -17);
-      turn(el.legB, -27 * swing, 0, -17);
-      turn(el.armF, cheer ? -150 : -24 * swing - 4, 0, -29);
-      turn(el.armB, cheer ? 150 : 24 * swing + 4, 0, -29);
-      el.body.setAttribute('transform', 'translate(0 ' + f(-bob) + ')');
+    // Eight columns, six rows. One complete gait followed by a planted stop.
+    function pose(i) {
+      el.walker.style.backgroundPosition = (i % 8 * 100 / 7) + '% ' + Math.floor(i / 8) * 20 + '%';
     }
 
     function label() {
-      el.frame.setAttribute('aria-label', (scene ? scene.label + '. ' : '') + 'Your walk today: ' + words.name + '. ' + words.detail + '.');
+      el.frame.setAttribute('aria-label', (scene ? scene.label + '. ' : '') + (env.trend ? 'Weight progress: ' : 'Your walk today: ') + words.name + '. ' + words.detail + '.');
     }
 
     function paint(p) {
       drawn = p;
       var x = walkerAt(p);
       el.walker.style.left = f(x * 100) + '%';
+      el.track.style.setProperty('--fill', f(p * 100) + '%');
       box.classList.toggle('reached', p >= 1);
       box.setAttribute('data-x', Math.round(x * 1000));
     }
@@ -163,20 +143,25 @@
 
     function stop() { if (moving) caf(frame); moving = false; box.removeAttribute('data-moving'); }
 
-    function arrive() { stop(); paint(target); pose(REST, 0, target >= 1); }   // arms up at the lookout
+    function arrive() { stop(); paint(target); pose(47); }
 
     function travel(from) {
       stop();
-      var t0 = now(), span = target - from, dur = Math.min(2800, 900 + 2400 * span);
+      var span = target - from, t0 = now();
+      var stride = el.walker.offsetHeight * 8.117 / 400;
+      var distance = el.frame.clientWidth * (RIGHT - LEFT) * span;
+      if (!stride || distance < stride * 12) return arrive();
+      // Match actual pixel distance to the planted foot, including the slowing final step.
+      var frames = distance / stride - 7.5;
       moving = true;
       box.setAttribute('data-moving', '');
-      paint(from);
       (function step() {
-        var t = Math.min(1, (now() - t0) / dur);
-        if (t >= 1) return arrive();
-        var k = t * t * (3 - 2 * t), stride = Math.sin((now() - t0) / 110), ease = Math.min(1, t * 6, (1 - t) * 6);
-        paint(from + span * k);
-        pose(stride * ease + REST * (1 - ease), Math.abs(stride) * 1.6 * ease, false);
+        var t = (now() - t0) * .03;
+        if (t >= frames + 15 || reduced() || !visible()) return arrive();
+        var u = Math.max(0, (t - frames) / 15);
+        var offset = Math.min(t, frames) + 15 * (u - u*u/2);
+        paint(from + span * offset / (frames + 7.5));
+        pose(t < frames ? (32 - Math.ceil(frames - t) % 32) % 32 : 32 + Math.round(15*u));
         frame = raf(step);
       })();
     }
@@ -187,27 +172,32 @@
       showScene();
       if (moving) return;
       if (drawn !== null && drawn === target) return;
-      var from = drawn === null ? Math.max(0, target - .25) : drawn;
+      var from = drawn === null ? target : drawn;
       if (!reduced() && target > from) travel(from);
       else arrive();
     }
 
+    var replay = q('.hw-replay');
+    replay.addEventListener('click', function () {
+      if (!moving && !reduced() && visible()) travel(0);
+    });
     paint(0);
-    pose(REST, 0, false);
+    pose(47);
     drawn = null;   // at the gate, but no walk has been shown yet
     showScene();
 
     return {
-      set: function (steps, aim, day) {
-        words = place(steps, aim);
+      set: function (steps, aim, day, caption) {
+        words = caption || place(steps, aim);
         el.name.textContent = words.name;
         el.detail.textContent = words.detail;
         label();
-        var next = progress(steps, aim);
+        var next = env.trend ? steps : progress(steps, aim);
         var newDay = day !== dayKey && dayKey !== null;
         var changed = next !== target || newDay;
         dayKey = day === undefined ? null : day;
         target = next;
+        replay.hidden = target < .08;
         if (changed) stop();
         if (newDay || (drawn !== null && target < drawn)) arrive();   // never walk backwards
         else settle();

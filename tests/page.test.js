@@ -90,6 +90,20 @@ test('walking panel in the app', { skip: !pw && 'playwright-core not found' }, a
     for (const id of ['.kcal .bar.k', '#mProt', '#mWater', '#bankSteps', '#cheer']) assert.ok(await page.isVisible(id), id);
   });
 
+  await run('trend and steps are independent and replay leaves logs untouched', { state: h.makeState(6000, {
+    days: { [h.TODAY]: {steps:6000, weight:78, meals:[], walks:[]} }
+  }) }, async ({page, server}) => {
+    const before = JSON.stringify(server.state);
+    await page.evaluate(() => setTab('progress'));
+    assert.strictEqual(await page.getAttribute('#trendWalk','data-x'), '424');
+    await page.click('#trendWalk .hw-replay');
+    await page.waitForSelector('#trendWalk[data-moving]');
+    await page.waitForSelector('#trendWalk:not([data-moving])');
+    assert.strictEqual(await page.getAttribute('#trendWalk','data-x'), '424');
+    assert.strictEqual(await h.walkerX(page), 576);
+    assert.strictEqual(JSON.stringify(server.state), before);
+  });
+
   await run('the quick log adds water from Today', { steps: 1000 }, async ({ page }) => {
     const sent = page.waitForRequest(r => r.url().includes('script.google.com') && (r.postData() || '').includes('"kind":"water"'));
     await page.click('.quicklog >> text=+ Water bottle');
@@ -194,7 +208,7 @@ test('walking panel in the app', { skip: !pw && 'playwright-core not found' }, a
         return { feet: (r.bottom - f.top) / f.height, height: r.height / f.height, left: r.left >= f.left, right: r.right <= f.right };
       });
       assert.ok(w.feet > .88 && w.feet < .96, 'feet at ' + w.feet);
-      assert.ok(w.height > .22 && w.height < .28, 'height ' + w.height);
+      assert.ok(w.height > .43 && w.height < .47, 'height ' + w.height);
       assert.ok(w.left && w.right);
     });
   }
