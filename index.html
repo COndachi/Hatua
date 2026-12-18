@@ -838,7 +838,7 @@
     document.getElementById('stepsOf').textContent = 'of ' + stepsTgt.toLocaleString();
     glance('glSteps', stepsVal >= stepsTgt);
     document.getElementById('glFoodV').textContent = kcal.toLocaleString();
-    document.getElementById('glFoodOf').textContent = pending ? 'counting…' : remaining < 0 ? Math.abs(remaining).toLocaleString() + ' above ' + budget.toLocaleString() : kcal > 0 ? 'within ' + budget.toLocaleString() + ' cal' : 'of ' + budget.toLocaleString() + ' cal';
+    document.getElementById('glFoodOf').textContent = pending ? 'counting…' : remaining < 0 ? Math.abs(remaining).toLocaleString() + ' above ' + budget.toLocaleString() : kcal > 0 ? 'under ' + budget.toLocaleString() : 'of ' + budget.toLocaleString() + ' cal';
     glance('glFood', kcal > 0 && pending === 0 && remaining >= 0, remaining < 0);
     document.getElementById('glProtV').textContent = Math.round(protein) + ' g';
     document.getElementById('glProtOf').textContent = 'of ' + protTarget + ' g';

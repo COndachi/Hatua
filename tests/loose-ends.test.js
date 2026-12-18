@@ -88,8 +88,8 @@ test('the page survives missing or equal weights, and shows meals safely', { ski
 
   const fed = h.makeState(3000);
   fed.days[h.TODAY].meals = [{ status: 'done', desc: 'Made-up beans', at: '12:30', kcal: 640, protein: 30 }];
-  await run('the food tick says within budget', { state: fed }, async ({ page }) => {
-    assert.strictEqual(await page.textContent('#glFoodOf'), 'within ' + (2000).toLocaleString('en') + ' cal');
+  await run('the food tick says under budget', { state: fed }, async ({ page }) => {
+    assert.strictEqual(await page.textContent('#glFoodOf'), 'under ' + (2000).toLocaleString('en'));
     assert.ok(await page.$eval('#glFood', e => e.classList.contains('done')));
   });
   await run('with nothing eaten the food cell shows the budget', { steps: 3000 }, async ({ page }) => {
