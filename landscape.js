@@ -6,6 +6,14 @@
 (function (root) {
   'use strict';
 
+  // The service worker checks the loaded walking code independently of the HTML.
+  var WALK_BUILD = 'walk-2';
+  if (root.navigator && root.navigator.serviceWorker) {
+    root.navigator.serviceWorker.addEventListener('message', function (event) {
+      if (event.data === 'walk-version' && event.ports[0]) event.ports[0].postMessage(WALK_BUILD);
+    });
+  }
+
   var DEFAULT_AIM = 10000;
   var LEFT = .12, RIGHT = .88;   // the walker's centre stays inside this share of the width
   // Four painted scenes, chosen by the phone's own clock (no location is asked for).
@@ -172,10 +180,19 @@
       showScene();
       if (moving) return;
       if (drawn !== null && drawn === target) return;
-      var from = drawn === null ? target : drawn;
+      var from = drawn === null ? Math.max(0, target - .32) : drawn;
       if (!reduced() && target > from) travel(from);
       else arrive();
     }
+
+    // Only replay the approach on entry. Polling saved data calls settle instead.
+    function visit() {
+      if (!visible() || moving) return;
+      showScene();
+      if (drawn !== target) return settle();
+      if (!reduced() && target > 0) travel(Math.max(0, target - .32));
+    }
+    if (win.document) win.document.addEventListener('visibilitychange', visit);
 
     var replay = q('.hw-replay');
     replay.addEventListener('click', function () {
@@ -202,7 +219,7 @@
         if (newDay || (drawn !== null && target < drawn)) arrive();   // never walk backwards
         else settle();
       },
-      show: settle,
+      show: visit,
       // Called now and then by the page: changes the picture if the hour has moved on.
       tick: function () { if (visible()) showScene(); }
     };

@@ -95,12 +95,19 @@ test('walking panel in the app', { skip: !pw && 'playwright-core not found' }, a
   }) }, async ({page, server}) => {
     const before = JSON.stringify(server.state);
     await page.evaluate(() => setTab('progress'));
+    await page.waitForSelector('#trendWalk[data-moving]');
+    await page.waitForSelector('#trendWalk:not([data-moving])');
     assert.strictEqual(await page.getAttribute('#trendWalk','data-x'), '424');
     await page.click('#trendWalk .hw-replay');
     await page.waitForSelector('#trendWalk[data-moving]');
     await page.waitForSelector('#trendWalk:not([data-moving])');
     assert.strictEqual(await page.getAttribute('#trendWalk','data-x'), '424');
     assert.strictEqual(await h.walkerX(page), 576);
+    await page.evaluate(() => setTab('today'));
+    await page.waitForSelector('#land[data-moving]');
+    await h.settled(page);
+    await page.evaluate(() => boot());
+    assert.strictEqual(await page.getAttribute('#land','data-moving'), null);
     assert.strictEqual(JSON.stringify(server.state), before);
   });
 
