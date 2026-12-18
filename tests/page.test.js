@@ -16,7 +16,7 @@ test('walking panel in the app', { skip: !pw && 'playwright-core not found' }, a
     try { await fn(s); assert.deepStrictEqual(s.errors, []); } finally { await s.context.close(); }
   });
 
-  await run('a missed day starts at the gate and stays still', { steps: null }, async ({ page }) => {
+  await run('a missed day keeps the step marker at the gate', { steps: null }, async ({ page }) => {
     assert.strictEqual(await h.walkerX(page), 120);
     assert.deepStrictEqual(await h.words(page), ['At your gate', 'Your walk starts with the first step.']);
   });
@@ -24,7 +24,7 @@ test('walking panel in the app', { skip: !pw && 'playwright-core not found' }, a
   await run('saving steps walks the walker forward', { steps: 2000 }, async ({ page }) => {
     assert.strictEqual(await h.walkerX(page), 272);
     await h.saveSteps(page, 7000);
-    await page.waitForSelector('#land[data-moving]');
+    await page.waitForSelector('#land[data-loop]');
     await h.settled(page);
     assert.strictEqual(await h.walkerX(page), 652);
     assert.deepStrictEqual(await h.words(page), ['Past the market', (1000).toLocaleString('en') + ' steps to the roundabout']);
@@ -90,24 +90,25 @@ test('walking panel in the app', { skip: !pw && 'playwright-core not found' }, a
     for (const id of ['.kcal .bar.k', '#mProt', '#mWater', '#bankSteps', '#cheer']) assert.ok(await page.isVisible(id), id);
   });
 
-  await run('trend and steps are independent and replay leaves logs untouched', { state: h.makeState(6000, {
+  await run('trend and steps are independent and pause controls leaves logs untouched', { state: h.makeState(6000, {
     days: { [h.TODAY]: {steps:6000, weight:78, meals:[], walks:[]} }
   }) }, async ({page, server}) => {
     const before = JSON.stringify(server.state);
     await page.evaluate(() => setTab('progress'));
-    await page.waitForSelector('#trendWalk[data-moving]');
-    await page.waitForSelector('#trendWalk:not([data-moving])');
+    await page.waitForSelector('#trendWalk[data-loop]');
     assert.strictEqual(await page.getAttribute('#trendWalk','data-x'), '424');
+    const fill = () => page.$eval('#trendWalk .hw-track', el => el.style.getPropertyValue('--fill'));
+    const saved = await fill();
     await page.click('#trendWalk .hw-replay');
-    await page.waitForSelector('#trendWalk[data-moving]');
-    await page.waitForSelector('#trendWalk:not([data-moving])');
-    assert.strictEqual(await page.getAttribute('#trendWalk','data-x'), '424');
-    assert.strictEqual(await h.walkerX(page), 576);
+    await page.waitForSelector('#trendWalk:not([data-loop])');
+    await page.click('#trendWalk .hw-replay');
+    await page.waitForSelector('#trendWalk[data-loop]');
+    assert.strictEqual(await fill(), saved);
     await page.evaluate(() => setTab('today'));
-    await page.waitForSelector('#land[data-moving]');
-    await h.settled(page);
+    await page.waitForSelector('#land[data-loop]');
+    await page.waitForFunction(() => !document.querySelector('#trendWalk[data-loop]'));
     await page.evaluate(() => boot());
-    assert.strictEqual(await page.getAttribute('#land','data-moving'), null);
+    assert.strictEqual(await h.walkerX(page), 576);
     assert.strictEqual(JSON.stringify(server.state), before);
   });
 
@@ -118,17 +119,33 @@ test('walking panel in the app', { skip: !pw && 'playwright-core not found' }, a
     assert.deepStrictEqual([body.action, body.kind, body.value], ['quickLog', 'water', 800]);
   });
 
-  await run('nothing keeps running after arrival', { steps: 4000 }, async ({ page }) => {
-    await h.pictured(page);
-    await page.waitForTimeout(900); // the number counting up
-    const before = await page.evaluate(() => [window.__frames, document.querySelector('.hw-walker').style.left]);
-    await page.waitForTimeout(1200);
-    const after = await page.evaluate(() => [window.__frames, document.querySelector('.hw-walker').style.left]);
-    assert.deepStrictEqual(after, before);
-    assert.strictEqual(await page.evaluate(() => document.getElementById('land').getAnimations({ subtree: true }).length), 0);
+  await run('a short walk loops past two crossings, pauses and resumes', { steps: 120 }, async ({page}) => {
+    await page.waitForSelector('#land[data-loop]');
+    const pose = () => page.$eval('#land .hw-walker', el => {
+      const style = getComputedStyle(el);
+      return [style.left, style.backgroundPosition];
+    });
+    const start = await pose();
+    await page.waitForTimeout(400);
+    const later = await pose();
+    assert.notEqual(start[0],later[0]);
+    assert.notEqual(start[1],later[1]);
+    await page.$eval('#land .hw-walker', el => el.getAnimations().forEach(a => { a.currentTime += 17500; }));
+    const lap = await pose();
+    await page.waitForTimeout(350);
+    assert.notDeepStrictEqual(await pose(), lap);
+    await page.click('#land .hw-replay');
+    await page.waitForTimeout(150);
+    const stopped = await pose();
+    await page.waitForTimeout(300);
+    assert.deepStrictEqual(await pose(), stopped);
+    await page.click('#land .hw-replay');
+    await page.waitForTimeout(350);
+    assert.notDeepStrictEqual(await pose(), stopped);
+    assert.strictEqual(await h.walkerX(page),129);
   });
 
-  await run('reaching the aim stops the walker at the lookout', { steps: 9000 }, async ({ page }) => {
+  await run('reaching the aim keeps the marker at the lookout', { steps: 9000 }, async ({ page }) => {
     assert.ok(!(await page.$('#land.reached')));
     await h.saveSteps(page, 10000);
     await page.waitForSelector('#land.reached', { timeout: 8000 });
@@ -148,7 +165,7 @@ test('walking panel in the app', { skip: !pw && 'playwright-core not found' }, a
   await run('reduced motion shows the right place with no walk', { steps: 2000, reducedMotion: 'reduce' }, async ({ page }) => {
     await page.evaluate(() => {
       window.__walked = false;
-      new MutationObserver(() => { if (document.getElementById('land').hasAttribute('data-moving')) window.__walked = true; })
+      new MutationObserver(() => { if (document.getElementById('land').hasAttribute('data-loop')) window.__walked = true; })
         .observe(document.getElementById('land'), { attributes: true });
     });
     await h.saveSteps(page, 8000);
@@ -170,12 +187,12 @@ test('walking panel in the app', { skip: !pw && 'playwright-core not found' }, a
     assert.strictEqual(await h.walkerX(page), 348);
   });
 
-  await run('a new day goes straight back to the gate', { steps: 12000 }, async ({ page, server }) => {
+  await run('a new day resets progress while the decorative walk continues', { steps: 12000 }, async ({ page, server }) => {
     server.today = '2030-03-15';
     await page.evaluate(() => boot());
     await page.waitForFunction(() => document.querySelector('.hw-words b').textContent === 'At your gate');
     assert.strictEqual(await h.walkerX(page), 120);
-    assert.strictEqual(await page.$eval('#land', el => el.hasAttribute('data-moving')), false);
+    assert.strictEqual(await page.$eval('#land', el => el.hasAttribute('data-loop')), true);
   });
 
   await run('steps saved on another tab are walked on returning', { steps: 1000 }, async ({ page }) => {
@@ -209,6 +226,8 @@ test('walking panel in the app', { skip: !pw && 'playwright-core not found' }, a
         });
         assert.strictEqual(bad, 0, 'text size ' + (size || 'normal'));
       }
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.waitForFunction(() => !document.querySelector('#land[data-loop]'));
       // the walker's feet stay on the front pavement and the walker stays inside the picture
       const w = await page.evaluate(() => {
         const f = document.querySelector('.hw-frame').getBoundingClientRect(), r = document.querySelector('.hw-walker').getBoundingClientRect();
