@@ -35,6 +35,21 @@
     return GROUND[GROUND.length - 1][1];
   }
 
+  // The next landmark ahead, for the line beside the ring. Null before the first
+  // step and once the aim is reached.
+  var STOPS = [[.2, 'the eucalyptus'], [.37, 'the river bridge'], [.5, 'the tea terraces'], [.75, 'the ridge'], [1, 'the hilltop']];
+  function nextStop(steps, aim) {
+    var n = count(steps), a = aimOf(aim);
+    if (n === 0 || n >= a) return null;
+    for (var i = 0; i < STOPS.length; i++) {
+      if (n / a < STOPS[i][0]) {
+        var left = Math.max(1, Math.ceil(STOPS[i][0] * a - n - 1e-6));
+        return 'Next stop: ' + STOPS[i][1] + ', ' + left.toLocaleString() + (left === 1 ? ' step' : ' steps') + ' on.';
+      }
+    }
+    return null;
+  }
+
   // The words under the picture.
   function place(steps, aim) {
     var n = count(steps), a = aimOf(aim), p = n / a, name, detail;
@@ -258,7 +273,7 @@
     };
   }
 
-  var api = { create: create, progress: progress, worldX: worldX, groundY: groundY, place: place, GOAL_X: GOAL_X, LAKE_X: LAKE_X };
+  var api = { create: create, progress: progress, worldX: worldX, groundY: groundY, place: place, nextStop: nextStop, GOAL_X: GOAL_X, LAKE_X: LAKE_X };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HatuaLand = api;
 })(typeof window !== 'undefined' ? window : globalThis);
